@@ -65,6 +65,7 @@ def to_html(record: dict, result: dict) -> str:
         *record["parameters"].items(),
         *record["metadata"]["info"].items(),
         *record["metadata"]["exif"].items(),
+        ("Content Credentials", record["metadata"].get("credentials", {}).get("status", "not checked")),
     ))
     findings = record["reasons"] or ["No detection rule fired."]
     findings = "".join(f"<li>{esc(r)}</li>" for r in findings + record["metadata"]["notes"])

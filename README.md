@@ -29,6 +29,23 @@
 
 </div>
 
+## 🖼️ Screenshots
+
+| Start | Result |
+| :---: | :---: |
+| ![Start screen](docs/screenshots/home.jpg) | ![Analysis result](docs/screenshots/result.jpg) |
+
+![JPEG ghost inspection](docs/screenshots/inspect.jpg)
+
+## ⚠️ Limits at a glance
+
+- A screening aid, not proof. A qualified examiner should review any result.
+- Measured only on copy-move forgeries (MICC-F220): 7 of 110 originals were marked tampered, 4 more for review.
+- Splicing and AI-generated edits are not reliably detected.
+- Noise, heavy recompression and downscaling weaken detection.
+
+---
+
 ## 📌 Overview
 
 Digital media manipulation poses serious challenges to legal evidence, journalism, scientific publishing, and identity verification. Naive forensic heuristics often suffer from:
@@ -52,6 +69,9 @@ Digital media manipulation poses serious challenges to legal evidence, journalis
 | **Spatial DBSCAN Inlier Clustering (Fix G)** | [`copy_move.py`](copy_move.py) | Clusters all verified match endpoints in spatial coordinate space ($\epsilon=60, \text{min\_pts}=3$), creating separate convex hulls per patch with zero cross-patch bridging bands. |
 | **Adaptive Texture Flood-Guard** | [`main.py`](main.py) | Prevents natural high-frequency texture false alarms; if raw ELA mask area exceeds 50%, global ELA is dynamically suppressed. |
 | **Inverted ELA Cold-Spot Splicing** | [`main.py`](main.py) | Detects smooth, uncompressed foreign splices inserted into high-entropy scenes ($\mu_{\text{ELA}} > 60$). |
+| **Content Credentials** | [`credentials.py`](credentials.py) | Reads signed C2PA provenance records. A missing record proves nothing. |
+| **Inspection Tools** | [`forensics.py`](forensics.py) | JPEG ghosts, luminance gradient and embedded-thumbnail comparison. |
+| **Mask Refinement** | [`mask_refine.py`](mask_refine.py) | Grows copy-move masks from keypoints to the whole copied region. |
 | **Compare Slider** | [`components.py`](components.py) | Drag between the original and the overlay, boxes, ELA or noise map. |
 | **Noise Map** | [`noise.py`](noise.py) | Block-wise noise heatmap. A visual aid that does not change the verdict. |
 | **Metadata Check** | [`metadata.py`](metadata.py) | EXIF table, editing-software and date notes, SHA-256. |
@@ -180,16 +200,16 @@ Balanced preset ($N_{\min}=5$, $\tau=0.075$):
 - `evaluate_split.py` tunes on 20 images and tests on 20 others; its recorded run scored 80% (4 false positives in 10).
 
 ### 2. Known-Answer Synthetic Evaluation
-Evaluated across 16 ground-truth forgeries encompassing four distinct manipulation categories:
+16 synthetic forgeries. The ground truth marks only the pasted patch, so outlining both copies of a copy-move scores at most about 0.5 IoU.
 
-| Manipulation Type | Average IoU | Detection Rate | Notes |
-| :--- | :---: | :---: | :--- |
-| **Plain Copy-Move** | **0.3464** | **100% (4/4)** | High overlap with exact duplication ground truth |
-| **Rotated (30°)** | **0.2583** | **100% (4/4)** | Full invariant descriptor recovery under rotation |
-| **Scaled (1.2×)** | **0.1831** | **100% (4/4)** | Multi-octave SIFT maintains correspondence |
-| **Spliced** | **0.2105** | **50% (2/4)** | Localized via ELA; micro-splices ($<7.5\%$) safely bypassed |
-| **Authentic Controls** | — | **0% FPR (0/4)** | No false alarms on the 4 reference scenes |
-| **Overall** | **0.2496** | **87.5% (14/16)** | **PASSED all forensic benchmark criteria** |
+| Manipulation Type | Average IoU | Recall of pasted pixels | Flagged (TAMPERED or REVIEW) |
+| :--- | :---: | :---: | :---: |
+| Plain copy-move | 0.41 | 97% | 4/4 |
+| Rotated (30°) | 0.39 | 81% | 4/4 |
+| Scaled (1.2×) | 0.37 | 69% | 4/4 |
+| Spliced | 0.22 | 22% | 2/4 |
+
+No false alarms on the 4 reference scenes.
 
 ### 3. Adversarial Attack Robustness
 
@@ -212,6 +232,10 @@ PixelGuard/
 ├── theme.py / components.py    # Stylesheet and HTML building blocks
 ├── metadata.py / noise.py      # EXIF notes and noise heatmap
 ├── report.py                   # HTML, JSON and CSV reports
+├── credentials.py              # C2PA Content Credentials reader
+├── forensics.py                # JPEG ghosts, gradient, thumbnail check
+├── mask_refine.py              # Copy-move mask growth
+├── evaluate_folder.py          # Measure on any two-folder dataset
 ├── copy_move.py                # SIFT + DBSCAN + RANSAC copy-move detector (Fix G)
 ├── ela.py                      # Error Level Analysis core engine
 ├── segmentation.py             # Mask morphological post-processing & overlays
@@ -273,6 +297,16 @@ pip install pytest
 
 ---
 
+## ☁️ Hosted Demo (Streamlit Community Cloud)
+
+1. Sign in at [share.streamlit.io](https://share.streamlit.io) with GitHub.
+2. Choose **Create app**, then this repository, branch `main`, main file `app.py`.
+3. Under advanced settings pick Python 3.12, then deploy.
+
+A public demo processes uploads on Streamlit's servers, so do not upload private photos to it.
+
+---
+
 ## 💻 How to Run
 
 ### 🌐 Interactive Web GUI
@@ -305,6 +339,11 @@ Run the automated test suite verifying all modules, mathematical guards, and edg
 python -m pytest -v
 ```
 
+To measure on another dataset (CASIA, Columbia or your own), download it from its official source, sort it into two folders and run:
+```bash
+python evaluate_folder.py --authentic path/to/originals --tampered path/to/forged
+```
+
 Execute academic benchmarks:
 ```bash
 # 1. Held-out MICC-F220 50/50 benchmark
@@ -325,6 +364,12 @@ python robustness.py
 2. **Textureless Homogeneous Regions**: Uniform surfaces (such as clear skies or solid studio backdrops) do not produce sufficient SIFT gradient keypoints. Detection in these regions relies exclusively on compression residuals.
 3. **Sub-Threshold Micro-Splicing**: Spliced patches under $7.5\%$ of the image without duplicate keypoints are not flagged.
 4. **Compression-only findings are weak**: ELA also lights up on edges and texture, so they are marked REVIEW, not TAMPERED.
+
+---
+
+## 📚 Dataset Attribution
+
+`dataset/micc_f220` is the MICC-F220 set by I. Amerini, L. Ballan, R. Caldelli, A. Del Bimbo and G. Serra, "A SIFT-based forensic method for copy-move attack detection and transformation recovery", IEEE Transactions on Information Forensics and Security, 2011. It is not covered by this project's MIT license; check the authors' terms before reusing it.
 
 ---
 

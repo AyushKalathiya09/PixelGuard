@@ -12,11 +12,12 @@ import tempfile
 
 import numpy as np
 import streamlit as st
-import streamlit.components.v1 as st_components
 from PIL import Image
 
 import components as ui
 import report
+from credentials import read_credentials
+from forensics import jpeg_ghosts, luminance_gradient, thumbnail_check
 from main import analyze_image
 from metadata import read_metadata, sha256_of
 from noise import noise_map
@@ -30,6 +31,11 @@ PRESETS = {
     "Sensitive": {"ela_quality": 90, "ratio": 0.70, "min_matches": 4, "ratio_threshold": 0.050},
     "Strict": {"ela_quality": 90, "ratio": 0.55, "min_matches": 10, "ratio_threshold": 0.120},
 }
+
+
+@st.cache_data(show_spinner=False, max_entries=6)
+def ghost_views(image):
+    return jpeg_ghosts(image)
 
 
 @st.cache_data(show_spinner=False, max_entries=12)
@@ -59,7 +65,7 @@ def sidebar(logo: str) -> dict:
         st.markdown("### Analysis settings")
         for key, value in PRESETS["Balanced"].items():
             st.session_state.setdefault(key, value)
-        st.radio("Preset", list(PRESETS), key="preset", on_change=apply_preset, horizontal=True,
+        st.radio("Preset", list(PRESETS), key="preset", on_change=apply_preset,
                  help="Balanced is the only preset measured on the benchmark.")
         st.slider("ELA Quality", 50, 100, key="ela_quality",
                   help="JPEG re-save quality for ELA.")
@@ -84,7 +90,7 @@ def sample_files() -> dict:
 
 def pick_image():
     """Return (name, bytes) from the uploader or a bundled sample, else None."""
-    left, right = st.columns([2, 1])
+    left, right = st.columns([2, 1], vertical_alignment="bottom")
     with left:
         uploaded = st.file_uploader("Upload an image", type=TYPES)
     with right:
@@ -98,55 +104,122 @@ def pick_image():
     return None
 
 
-def show_results(name: str, data: bytes, result: dict, params: dict):
-    meta = read_metadata(data)
-    digest = sha256_of(data)
-    st.markdown(ui.verdict(result), unsafe_allow_html=True)
+def compare_view(result: dict):
+    views = {"Flagged regions": "overlay", "Bounding boxes": "bbox_image",
+             "ELA": "ela_image", "Noise map": "noise"}
+    view = st.radio("Compare the original with", list(views), horizontal=True)
+    st.iframe(ui.compare_slider(report.data_uri(result["original"]),
+                                report.data_uri(result[views[view]]), view))
 
-    compare, ela, cm, masks, noise, info, export = st.tabs(
-        ["Compare", "ELA", "Copy-Move", "Masks", "Noise", "Metadata", "Report"])
 
-    with compare:
-        views = {"Flagged regions": "overlay", "Bounding boxes": "bbox_image",
-                 "ELA": "ela_image", "Noise map": "noise"}
-        view = st.radio("Compare the original with", list(views), horizontal=True)
-        st_components.html(
-            ui.compare_slider(report.data_uri(result["original"]),
-                              report.data_uri(result[views[view]]), view),
-            height=540)
-    with ela:
+def detection_view(result: dict):
+    view = st.radio("Detector output", ["ELA", "Copy-Move", "Masks"], horizontal=True)
+    if view == "ELA":
         a, b = st.columns(2)
         a.image(result["ela_image"], caption="ELA (colour)", width="stretch")
         b.image(result["ela_gray"], caption="ELA (grayscale)", width="stretch", clamp=True)
         st.caption("Bright areas re-compress differently. Sharp edges and texture can also be bright.")
-    with cm:
+    elif view == "Copy-Move":
         a, b = st.columns(2)
         a.image(result["cm_vis"], caption=f"Matched pairs ({result['num_matches']})", width="stretch")
         b.image(result["cm_mask"], caption="Copy-move mask", width="stretch", clamp=True)
-    with masks:
+    else:
         a, b, c = st.columns(3)
         a.image(result["ela_mask"], caption="ELA mask", width="stretch", clamp=True)
         b.image(result["cm_mask"], caption="Copy-move mask", width="stretch", clamp=True)
         c.image(result["final_mask"], caption="Combined mask", width="stretch", clamp=True)
-    with noise:
-        a, b = st.columns(2)
-        a.image(result["original"], caption="Original", width="stretch")
-        b.image(result["noise"], caption="Local noise (teal low, coral high)", width="stretch")
-        st.caption("A patch whose noise differs from similar surfaces is worth a closer look. "
-                   "This map does not affect the verdict.")
-    with info:
-        for note in meta["notes"]:
-            st.warning(note)
-        st.code(digest, language=None)
-        st.table({"Property": list(meta["info"]) + list(meta["exif"]),
-                  "Value": [str(v) for v in (*meta["info"].values(), *meta["exif"].values())]})
+
+
+def inspect_view(result: dict):
+    view = st.radio("Inspection tool", ["Magnifier", "Noise", "JPEG ghosts", "Luminance gradient"],
+                    horizontal=True)
+    if view == "Magnifier":
+        st.iframe(ui.magnifier(report.data_uri(result["original"], max_side=1600)))
+        return
+    if view == "Noise":
+        image, caption = result["noise"], "Local noise (teal low, coral high)"
+        help_text = "A patch whose noise differs from similar surfaces is worth a closer look."
+    elif view == "JPEG ghosts":
+        quality = st.select_slider("Re-save quality", options=list(range(50, 96, 5)), value=75)
+        image = ghost_views(result["original"])[quality]
+        caption = f"Difference after re-saving at quality {quality}"
+        help_text = ("Step through the qualities. A region that turns teal while similar surroundings stay "
+                     "coral may have been saved at that quality before being pasted in.")
+    else:
+        image, caption = luminance_gradient(result["original"]), "Direction of brightness change"
+        help_text = "Pasted objects often show lighting that runs differently from the rest of the scene."
+    a, b = st.columns(2)
+    a.image(result["original"], caption="Original", width="stretch")
+    b.image(image, caption=caption, width="stretch")
+    st.caption(help_text + " This view does not affect the verdict.")
+
+
+def show_credentials(creds: dict):
+    st.markdown("##### Content Credentials (C2PA)")
+    status = creds["status"]
+    if status == "present":
+        st.info(f"Signed by **{creds['issuer']}** with {creds['tool']}. Check result: {creds['state']}.")
+        st.caption("'Valid' means the signature is intact. It does not confirm the signer can be trusted.")
+        if creds["ai_generated"]:
+            st.warning("The record says AI generation was used.")
+        for action in creds["actions"]:
+            st.text(action)
+    elif status == "none":
+        st.caption("No credential found. Most images have none, so this proves nothing.")
+    elif status == "unsupported":
+        st.caption("Credentials cannot be read for this file type.")
+    else:
+        st.warning(f"A credential may be present but could not be read: {creds['detail']}")
+
+
+def provenance_view(data: bytes, meta: dict, digest: str, creds: dict, thumb: dict):
+    for note in meta["notes"]:
+        st.warning(note)
+    show_credentials(creds)
+    st.markdown("##### Embedded thumbnail")
+    if thumb["thumbnail"] is None:
+        st.caption("The file has no embedded thumbnail.")
+    else:
+        if thumb["mismatch"]:
+            st.warning("The thumbnail differs from the picture. It may have been edited after capture.")
+        else:
+            st.caption("The thumbnail matches the picture.")
+        st.image(thumb["thumbnail"], width=200)
+    st.markdown("##### File")
+    st.code(digest, language=None, wrap_lines=True)
+    st.table({"Property": list(meta["info"]) + list(meta["exif"]),
+              "Value": [str(v) for v in (*meta["info"].values(), *meta["exif"].values())]})
+
+
+def show_results(name: str, data: bytes, result: dict, params: dict):
+    meta = read_metadata(data)
+    digest = sha256_of(data)
+    creds = read_credentials(data, os.path.splitext(name)[1])
+    thumb = thumbnail_check(data)
+    if thumb["mismatch"]:
+        meta["notes"].append("The embedded thumbnail does not match the picture.")
+    st.markdown(ui.verdict(result), unsafe_allow_html=True)
+
+    compare, detection, inspect, provenance, export = st.tabs(
+        ["Compare", "Detection", "Inspect", "Provenance", "Report"])
+    with compare:
+        compare_view(result)
+    with detection:
+        detection_view(result)
+    with inspect:
+        inspect_view(result)
+    with provenance:
+        provenance_view(data, meta, digest, creds, thumb)
     with export:
-        record = report.build_record(name, digest, result, params, meta)
+        record = report.build_record(name, digest, result, params, {**meta, "credentials": creds})
         stem = os.path.splitext(name)[0]
         a, b, c = st.columns(3)
-        a.download_button("HTML report", report.to_html(record, result), f"{stem}_report.html", "text/html")
-        b.download_button("JSON data", report.to_json(record), f"{stem}_report.json", "application/json")
-        c.download_button("Overlay PNG", report.png_bytes(result["overlay"]), f"{stem}_overlay.png", "image/png")
+        a.download_button("HTML report", report.to_html(record, result), f"{stem}_report.html",
+                          "text/html", width="stretch")
+        b.download_button("JSON data", report.to_json(record), f"{stem}_report.json",
+                          "application/json", width="stretch")
+        c.download_button("Overlay PNG", report.png_bytes(result["overlay"]), f"{stem}_overlay.png",
+                          "image/png", width="stretch")
 
 
 def single_tab(params: dict):

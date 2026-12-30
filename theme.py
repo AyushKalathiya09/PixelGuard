@@ -369,8 +369,8 @@ hr { border-color: #E5E0D8 !important; }
 header[data-testid="stHeader"] { background: transparent !important; }
 
 .pg-hero {
-    position: relative; overflow: hidden; border-radius: 26px; padding: 40px 28px 34px;
-    text-align: center; margin-bottom: 26px;
+    position: relative; overflow: hidden; border-radius: 24px; padding: 28px 24px 24px;
+    text-align: center; margin-bottom: 16px;
     background: linear-gradient(120deg, #0A3B37, #0E4F4A, #136B63, #0E4F4A, #0A3B37);
     background-size: 300% 100%;
     animation: pgDrift 14s ease-in-out infinite, fadeIn .6s ease-out;
@@ -383,9 +383,9 @@ header[data-testid="stHeader"] { background: transparent !important; }
     animation: pgFloat 9s ease-in-out infinite; }
 .pg-hero::after { width: 180px; height: 180px; background: rgba(241,238,232,0.16); bottom: -90px; left: -30px;
     animation: pgFloat 11s ease-in-out infinite reverse; }
-.pg-hero h1 { color: #F1EEE8 !important; font-size: 2.6rem !important; margin: 0; padding: 0; }
+.pg-hero h1 { color: #F1EEE8 !important; font-size: clamp(1.8rem, 6vw, 2.3rem) !important; margin: 6px 0 0; padding: 0; line-height: 1.2; }
 .pg-hero p { color: #F1EEE8 !important; opacity: .82; max-width: 560px; margin: 8px auto 0; }
-.pg-logo { width: 78px; height: 78px; border-radius: 19px; box-shadow: 0 0 0 0 rgba(255,111,94,.6);
+.pg-logo { width: 62px; height: 62px; border-radius: 15px; box-shadow: 0 0 0 0 rgba(255,111,94,.6);
     animation: pgPulse 2.8s ease-out infinite; }
 .pg-chips { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .pg-chip { color: #F1EEE8; border: 1px solid rgba(241,238,232,.28); background: rgba(241,238,232,.09);
@@ -442,5 +442,26 @@ header[data-testid="stHeader"] { background: transparent !important; }
 @keyframes pgScan { from { top: -70px; } to { top: 100%; } }
 @keyframes pgPop { from { opacity: 0; transform: scale(.94) translateY(14px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ══ Spacing and small screens ════════════════════════════════ */
+.pg-verdict h2 { line-height: 1.3; }
+.pg-verdict li { line-height: 1.5; }
+.pg-stats { display: flex; gap: 22px; }
+[data-testid="stRadio"] [role="radiogroup"] { column-gap: 18px; row-gap: 6px; }
+[data-testid="stTabs"] [data-baseweb="tab-list"], [data-testid="stTabs"] [role="tablist"] { overflow-x: auto; scrollbar-width: none; }
+[data-testid="stTab"] { flex: 0 0 auto; white-space: nowrap; }
+@media (max-width: 640px) {
+    .block-container { padding-left: 1rem !important; padding-right: 1rem !important; }
+    .pg-hero { padding: 22px 16px 18px; }
+    .pg-chip { font-size: 11px; padding: 4px 11px; }
+    .pg-verdict { padding: 20px; gap: 14px; }
+    .pg-verdict .body { min-width: 100%; }
+    .pg-badge { width: 56px; height: 56px; font-size: 26px; }
+    [data-testid="stTab"] { padding: 8px 12px !important; }
+}
+.block-container { padding-top: 3.25rem !important; }
+[data-testid="stFileUploaderDropzone"] { flex-wrap: wrap !important; row-gap: 8px; }
+[data-testid="stFileUploaderDropzone"] > * { min-width: 0; max-width: 100%; }
+[data-testid="stFileUploaderDropzoneInstructions"] span { white-space: normal !important; }
 </style>
 """

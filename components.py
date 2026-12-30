@@ -22,7 +22,7 @@ def logo_b64() -> str:
 def hero(logo: str) -> str:
     img = f'<img class="pg-logo" src="data:image/png;base64,{logo}" alt="PixelGuard">' if logo else ""
     chips = "".join(f'<span class="pg-chip">{c}</span>' for c in (
-        "Error Level Analysis", "Copy-Move Detection", "Noise Map", "Metadata", "Reports"))
+        "Error Level Analysis", "Copy-Move Detection", "JPEG Ghosts", "Content Credentials", "Reports"))
     return (f'<div class="pg-hero">{img}<h1>PixelGuard</h1>'
             f'<p>Screen photos for cloned, pasted and re-compressed regions.</p>'
             f'<div class="pg-chips">{chips}</div></div>')
@@ -58,8 +58,8 @@ def verdict(result: dict) -> str:
     return (f'<div class="pg-verdict {css}">'
             f'<div class="pg-badge">{mark}</div>'
             f'<div class="body"><h2>{title}</h2><ul>{items}</ul></div>'
-            f'<div class="pg-stat"><strong>{result["tampered_ratio"]:.2%}</strong><small>Flagged area</small></div>'
-            f'<div class="pg-stat"><strong>{result["num_matches"]}</strong><small>Matches</small></div></div>')
+            f'<div class="pg-stats"><div class="pg-stat"><strong>{result["tampered_ratio"]:.2%}</strong><small>Flagged area</small></div>'
+            f'<div class="pg-stat"><strong>{result["num_matches"]}</strong><small>Matches</small></div></div></div>')
 
 
 def compare_slider(before_uri: str, after_uri: str, label: str) -> str:
@@ -82,3 +82,28 @@ input{{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;curso
 oninput="top_.style.clipPath='inset(0 0 0 '+this.value+'%)';line.style.left=knob.style.left=this.value+'%'">
 </div><script>const top_=document.getElementById('top'),line=document.getElementById('line'),knob=document.getElementById('knob');</script>
 </body></html>"""
+
+
+def magnifier(uri: str) -> str:
+    """Image with a lens that follows the pointer or finger."""
+    return f"""<!DOCTYPE html><html><head><style>
+body{{margin:0;text-align:center;font-family:Inter,Arial,sans-serif}}
+.box{{position:relative;display:inline-block;max-width:100%;touch-action:none;cursor:crosshair}}
+.box img{{display:block;max-width:100%;max-height:520px;border-radius:14px}}
+.lens{{position:absolute;width:170px;height:170px;border-radius:50%;border:3px solid #FF6F5E;display:none;
+pointer-events:none;background-repeat:no-repeat;image-rendering:pixelated;box-shadow:0 8px 24px rgba(14,79,74,.35)}}
+p{{color:#0E4F4A;font-size:13px;margin:8px 0 0}}
+</style></head><body><div class="box" id="box"><img id="img" src="{uri}" alt="Image to magnify"><div class="lens" id="lens"></div></div>
+<p>Move over the image to magnify it 4&times;.</p>
+<script>
+const box=document.getElementById('box'),img=document.getElementById('img'),lens=document.getElementById('lens'),Z=4;
+box.addEventListener('pointermove',e=>{{const r=img.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,R=85;
+if(x<0||y<0||x>r.width||y>r.height){{lens.style.display='none';return;}}
+lens.style.display='block';
+lens.style.left=Math.min(Math.max(x-R,0),Math.max(r.width-170,0))+'px';
+lens.style.top=Math.min(Math.max(y-R,0),Math.max(r.height-170,0))+'px';
+lens.style.backgroundImage='url('+img.src+')';
+lens.style.backgroundSize=(r.width*Z)+'px '+(r.height*Z)+'px';
+lens.style.backgroundPosition=(R-3-x*Z)+'px '+(R-3-y*Z)+'px';}});
+box.addEventListener('pointerleave',()=>lens.style.display='none');
+</script></body></html>"""

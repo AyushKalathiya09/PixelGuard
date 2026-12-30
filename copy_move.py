@@ -21,6 +21,7 @@ import cv2
 import numpy as np
 from sklearn.cluster import DBSCAN
 
+from mask_refine import refine_mask
 from utils import load_image, show_images
 
 
@@ -228,6 +229,11 @@ def detect_copy_move(
             # Fallback if no cluster formed: draw small markers around endpoints
             for pt in all_endpoints:
                 cv2.circle(cm_mask, (int(pt[0]), int(pt[1])), 8, 255, -1)
+
+    # Grow the hulls to the whole copied area. Only for confirmed detections, so
+    # that the refinement can never change a verdict.
+    if len(verified_pairs) >= min_matches:
+        cm_mask = refine_mask(gray, verified_pairs, cm_mask)
 
     # ── Step 11: Draw visualization ──────────────────────────────────
     vis_image = img_rgb.copy()

@@ -74,7 +74,7 @@ def main():
         print(f"\n  Analyzing: {name} ... ", end="", flush=True)
         result = analyze_image(path)
         verdict = result["verdict"]
-        is_fp = verdict == "TAMPERED"
+        is_fp = verdict != "AUTHENTIC"
         status = "FALSE POSITIVE!" if is_fp else "OK"
         print(f"{verdict}  [{status}]")
         auth_results.append({
@@ -103,7 +103,7 @@ def main():
 
         result = analyze_image(path)
         verdict = result["verdict"]
-        detected = verdict == "TAMPERED"
+        detected = verdict != "AUTHENTIC"
 
         # Load ground-truth mask
         gt_path = os.path.join(GT_DIR, stem + ".png")

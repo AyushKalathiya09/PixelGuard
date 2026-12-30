@@ -417,6 +417,8 @@ header[data-testid="stHeader"] { background: transparent !important; }
     border: 1.5px solid var(--accent); box-shadow: 0 12px 34px rgba(14,79,74,.12);
     animation: pgPop .55s cubic-bezier(.2,1.3,.4,1); }
 .pg-verdict.bad { --accent: #FF6F5E; }
+.pg-verdict.review { border: 2px dashed #FF6F5E; }
+.pg-verdict.review .pg-badge { background: #F1EEE8; color: #FF6F5E; border: 3px solid #FF6F5E; }
 .pg-badge { width: 74px; height: 74px; border-radius: 50%; background: var(--accent); color: #fff;
     display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 700; }
 .pg-verdict.bad .pg-badge { animation: pgPulse 1.8s ease-out infinite; }

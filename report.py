@@ -72,7 +72,7 @@ def to_html(record: dict, result: dict) -> str:
         f'<figure><img src="{data_uri(result[key])}" alt="{label}"><figcaption>{label}</figcaption></figure>'
         for key, label in (("original", "Original"), ("overlay", "Flagged regions"),
                            ("ela_image", "Error level analysis"), ("cm_vis", "Copy-move matches")))
-    accent = "#FF6F5E" if record["verdict"] == "TAMPERED" else "#0E4F4A"
+    accent = "#0E4F4A" if record["verdict"] == "AUTHENTIC" else "#FF6F5E"
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>PixelGuard report</title><style>
 body{{font-family:Inter,Arial,sans-serif;background:#F1EEE8;color:#0E4F4A;max-width:900px;margin:30px auto;padding:0 20px}}

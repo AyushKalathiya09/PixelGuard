@@ -131,7 +131,7 @@ def main():
         dur = time.time() - t0
         test_times.append(dur)
 
-        pred_label = 1 if res["verdict"] == "TAMPERED" else 0
+        pred_label = 1 if res["verdict"] != "AUTHENTIC" else 0
         y_true.append(true_label)
         y_pred.append(pred_label)
 

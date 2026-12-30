@@ -113,7 +113,7 @@ def evaluate_dataset():
 
         result = analyze_image(path)
 
-        pred_label = 1 if result["verdict"] == "TAMPERED" else 0
+        pred_label = 1 if result["verdict"] != "AUTHENTIC" else 0
         y_true.append(true_label)
         y_pred.append(pred_label)
 

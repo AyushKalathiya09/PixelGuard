@@ -1,7 +1,7 @@
 """
 main.py  -  Full forgery-detection pipeline and CLI entry point.
 
-Chains ELA -> Copy-Move -> Segmentation -> Decision (TAMPERED / AUTHENTIC).
+Chains ELA -> Copy-Move -> Segmentation -> Decision (TAMPERED / REVIEW / AUTHENTIC).
 
 Functions
 ---------
@@ -33,7 +33,10 @@ def decide(
     """
     Apply the verdict rule and say which parts of it fired.
 
-    Returns (verdict, reasons). An empty reason list means AUTHENTIC.
+    Returns (verdict, reasons):
+      TAMPERED  - the copy-move rule fired
+      REVIEW    - only compression evidence (area or cold spot), which is weaker
+      AUTHENTIC - no rule fired, so the reason list is empty
     """
     reasons = []
     if num_matches >= min_matches:
@@ -42,7 +45,11 @@ def decide(
         reasons.append(f"Flagged area: {tampered_ratio:.2%} of pixels (threshold {ratio_threshold:.2%}).")
     if cold_spot:
         reasons.append("ELA cold spot: a smooth region inside a high-error image.")
-    return ("TAMPERED" if reasons else "AUTHENTIC"), reasons
+    if num_matches >= min_matches:
+        verdict = "TAMPERED"
+    else:
+        verdict = "REVIEW" if reasons else "AUTHENTIC"
+    return verdict, reasons
 
 
 # ──────────────────────────────────────────────────────────────────────

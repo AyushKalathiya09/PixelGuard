@@ -42,15 +42,21 @@ def scanning(uri: str) -> str:
     return f'<div class="pg-scan"><img src="{uri}" alt="Scanning"></div>'
 
 
+VERDICTS = {
+    "TAMPERED": ("Tampering Detected", "bad", "!"),
+    "REVIEW": ("Needs Review", "review", "?"),
+    "AUTHENTIC": ("No Signs Found", "", "&#10003;"),
+}
+
+
 def verdict(result: dict) -> str:
-    bad = result["verdict"] == "TAMPERED"
+    title, css, mark = VERDICTS[result["verdict"]]
     reasons = result["reasons"] or ["No detection rule fired. This does not prove the image is untouched."]
-    if bad and not any(r.startswith("Copy-move") for r in reasons):
-        reasons = reasons + ["Compression evidence only, which is weaker. Check it by eye."]
+    if result["verdict"] == "REVIEW":
+        reasons = reasons + ["Compression evidence only. Texture and sharp edges can cause it, so check by eye."]
     items = "".join(f"<li>{html.escape(r)}</li>" for r in reasons)
-    title = "Tampering Detected" if bad else "No Tampering Detected"
-    return (f'<div class="pg-verdict {"bad" if bad else ""}">'
-            f'<div class="pg-badge">{"!" if bad else "&#10003;"}</div>'
+    return (f'<div class="pg-verdict {css}">'
+            f'<div class="pg-badge">{mark}</div>'
             f'<div class="body"><h2>{title}</h2><ul>{items}</ul></div>'
             f'<div class="pg-stat"><strong>{result["tampered_ratio"]:.2%}</strong><small>Flagged area</small></div>'
             f'<div class="pg-stat"><strong>{result["num_matches"]}</strong><small>Matches</small></div></div>')

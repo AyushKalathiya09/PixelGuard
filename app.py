@@ -192,7 +192,8 @@ def batch_tab(params: dict):
                          "flagged_area_%": None, "matches": None, "sha256": sha256_of(data)})
         bar.progress(i / len(files), text=item.name)
     flagged = sum(r["verdict"] == "TAMPERED" for r in rows)
-    st.markdown(f"**{flagged} of {len(rows)}** flagged as tampered.")
+    review = sum(r["verdict"] == "REVIEW" for r in rows)
+    st.markdown(f"**{flagged}** tampered and **{review}** to review, out of {len(rows)}.")
     st.dataframe(rows, width="stretch", hide_index=True)
     st.download_button("Download CSV", report.to_csv(rows), "pixelguard_batch.csv", "text/csv")
 
@@ -200,12 +201,14 @@ def batch_tab(params: dict):
 def about_tab():
     st.markdown(
         "#### What the verdict means\n"
-        "An image is flagged when enough keypoints repeat elsewhere in it (copy-move), when the flagged "
-        "area passes the threshold, or when an ELA cold spot is found.\n\n"
+        "- **Tampering Detected:** enough keypoints repeat elsewhere in the image (copy-move).\n"
+        "- **Needs Review:** only compression evidence (flagged area or ELA cold spot), which is weaker.\n"
+        "- **No Signs Found:** no rule fired. This does not prove the image is untouched.\n\n"
         "#### How far to trust it\n"
-        "On all 220 MICC-F220 images with the Balanced preset, accuracy was 94.1%: 108 of 110 forgeries "
-        "caught and 11 of 110 originals wrongly flagged. That set contains copy-move forgeries only, so it "
-        "says nothing about splicing. Noise, heavy recompression and downscaling weaken detection.")
+        "On all 220 MICC-F220 images with the Balanced preset, 108 of 110 forgeries were marked as tampered, "
+        "and so were 7 of 110 originals. Another 4 originals were marked for review. That set contains "
+        "copy-move forgeries only, so it says nothing about splicing. Noise, heavy recompression and "
+        "downscaling weaken detection.")
 
 
 def main():

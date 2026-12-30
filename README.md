@@ -9,8 +9,8 @@
 [![Python Version](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-0E4F4A?style=for-the-badge&logo=python&logoColor=F1EEE8)](https://python.org)
 [![Streamlit UI](https://img.shields.io/badge/Streamlit-v1.50%2B-FF6F5E?style=for-the-badge&logo=streamlit&logoColor=white)](https://streamlit.io)
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.8%2B%20Contrib-0E4F4A?style=for-the-badge&logo=opencv&logoColor=F1EEE8)](https://opencv.org)
-[![Test Suite](https://img.shields.io/badge/Pytest-23%20passed-28A745?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
-[![MICC-F220 Benchmark](https://img.shields.io/badge/MICC--F220-94.1%25%20accuracy-FF6F5E?style=for-the-badge)](results/)
+[![Test Suite](https://img.shields.io/badge/Tests-GitHub%20Actions-28A745?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
+[![MICC-F220 Benchmark](https://img.shields.io/badge/MICC--F220-95.9%25%20accuracy-FF6F5E?style=for-the-badge)](#-empirical-benchmarks)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0E4F4A?style=for-the-badge)](LICENSE)
 
 <p align="center">
@@ -93,12 +93,15 @@ flowchart TD
     C8 --> E
     D6 --> E
     
-    E --> F{"Decision Rule: Matches >= 5 OR Area > 7.5%?"}
-    F -- "Condition Met" --> G["Verdict: TAMPERED"]
-    F -- "Condition Unmet" --> H["Verdict: AUTHENTIC"]
+    E --> F{"Copy-move matches >= 5?"}
+    F -- "Yes" --> G["Verdict: TAMPERED"]
+    F -- "No" --> K{"Area > 7.5% or cold spot?"}
+    K -- "Yes" --> L["Verdict: REVIEW"]
+    K -- "No" --> H["Verdict: AUTHENTIC"]
     
     G --> I["Forensic Reporting & Visualizations"]
     H --> I
+    L --> I
     I --> J["Streamlit Cockpit / Exportable Report"]
 ```
 
@@ -154,10 +157,10 @@ $$N_\epsilon(p) = \{q \in \mathcal{P} \mid \|p - q\|_2 \le 60\text{ px}\}$$
 Convex hulls $\mathcal{H}_c = \operatorname{ConvexHull}(\mathcal{C}_c)$ are constructed exclusively per spatial cluster group $\mathcal{C}_c$, eliminating spurious cross-region bridges.
 
 ### 5. Calibrated Verdict Decision Function
-$$\text{Verdict} = \begin{cases} \mathbf{TAMPERED} & \text{if } r_{\text{tampered}} > \tau_{\text{ratio}} \;\lor\; N_{\text{matches}} \ge N_{\min} \;\lor\; \text{ColdSpotDetected} \\ \mathbf{AUTHENTIC} & \text{otherwise} \end{cases}$$
+$$\text{Verdict} = \begin{cases} \mathbf{TAMPERED} & \text{if } N_{\text{matches}} \ge N_{\min} \\ \mathbf{REVIEW} & \text{else if } r_{\text{tampered}} > \tau_{\text{area}} \;\lor\; \text{ColdSpotDetected} \\ \mathbf{AUTHENTIC} & \text{otherwise} \end{cases}$$
 
 Default calibrated operational thresholds:
-$$\tau_{\text{ratio}} = 0.075 \quad (7.5\% \text{ area}), \quad N_{\min} = 5 \text{ matches}$$
+$$\tau_{\text{area}} = 0.075 \quad (7.5\% \text{ area}), \quad N_{\min} = 5 \text{ matches}$$
 
 ---
 
@@ -166,11 +169,12 @@ $$\tau_{\text{ratio}} = 0.075 \quad (7.5\% \text{ area}), \quad N_{\min} = 5 \te
 ### 1. MICC-F220, all 220 images
 Balanced preset ($N_{\min}=5$, $\tau=0.075$):
 
-| Accuracy | Recall | False-positive rate | Confusion matrix |
-| :---: | :---: | :---: | :---: |
-| **94.1%** | **98.2%** | **10.0%** | TP=108, FN=2, FP=11, TN=99 |
+| What counts as a detection | Accuracy | Recall | False-positive rate | Confusion matrix |
+| :--- | :---: | :---: | :---: | :---: |
+| **TAMPERED only** | **95.9%** | **98.2%** | **6.4%** | TP=108, FN=2, FP=7, TN=103 |
+| TAMPERED or REVIEW | 94.1% | 98.2% | 10.0% | TP=108, FN=2, FP=11, TN=99 |
 
-- The copy-move rule alone scores 95.9% (FP=7). The area rule alone catches none of these forgeries.
+- The area rule alone catches none of these forgeries, which is why it now only asks for review.
 - MICC-F220 holds copy-move forgeries only, so these figures say nothing about splicing.
 - The thresholds were not selected on a split separate from all of these images, so treat the figures as optimistic.
 - `evaluate_split.py` tunes on 20 images and tests on 20 others; its recorded run scored 80% (4 false positives in 10).
@@ -229,7 +233,7 @@ PixelGuard/
 │   ├── tampered/               # Tampered evaluation images
 │   ├── ground_truth/           # Binary localization ground-truth masks
 │   └── micc_f220/              # Academic MICC-F220 evaluation dataset
-├── results/                    # Auto-generated masks, plots, and CSV logs
+├── results/                    # Created when you run the CLI or evaluators (not tracked)
 └── tests/
     └── test_modules.py         # Automated pytest verification suite
 ```
@@ -288,7 +292,7 @@ Analyze an image directly with automatic artifact export:
 python main.py --image dataset/tampered/bricks_copymove.jpg
 
 # Custom threshold overrides
-python main.py --image test_copymove.jpg --ela-quality 90 --ratio 0.6 --min-matches 5 --ratio-threshold 0.075
+python main.py --image dataset/tampered/bricks_copymove.jpg --ela-quality 90 --ratio 0.6 --min-matches 5 --ratio-threshold 0.075
 ```
 Exported artifacts (ELA maps, match visualizations, composite masks, and overlays) are saved to `results/<image_name>/`.
 
@@ -320,7 +324,7 @@ python robustness.py
 1. **Additive High-Frequency Noise**: Strong additive noise ($\sigma \ge 10$) obscures subtle quantization differentials, reducing ELA efficacy. In high-noise environments, geometric feature matching serves as the primary fallback.
 2. **Textureless Homogeneous Regions**: Uniform surfaces (such as clear skies or solid studio backdrops) do not produce sufficient SIFT gradient keypoints. Detection in these regions relies exclusively on compression residuals.
 3. **Sub-Threshold Micro-Splicing**: Spliced patches under $7.5\%$ of the image without duplicate keypoints are not flagged.
-4. **Compression-only findings are weak**: ELA also lights up on edges and texture, so check such results by eye.
+4. **Compression-only findings are weak**: ELA also lights up on edges and texture, so they are marked REVIEW, not TAMPERED.
 
 ---
 

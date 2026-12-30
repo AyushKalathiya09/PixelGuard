@@ -229,9 +229,9 @@ class TestDecisionRule:
         """Run the decision rule that analyze_image uses."""
         return decide(tampered_ratio, num_matches, min_matches, ratio_threshold)[0]
 
-    def test_high_ratio_gives_tampered(self):
-        """If tampered_ratio > threshold, verdict must be TAMPERED."""
-        assert self._decide(tampered_ratio=0.15, num_matches=0) == "TAMPERED"
+    def test_high_ratio_alone_gives_review(self):
+        """Area evidence alone asks for review."""
+        assert self._decide(tampered_ratio=0.15, num_matches=0) == "REVIEW"
 
     def test_many_matches_gives_tampered(self):
         """If num_matches >= min_matches, verdict must be TAMPERED."""
@@ -256,3 +256,6 @@ class TestDecisionRule:
     def test_exact_min_matches_gives_tampered(self):
         """num_matches exactly at min_matches (>=) → TAMPERED."""
         assert self._decide(tampered_ratio=0.0, num_matches=5) == "TAMPERED"
+
+    def test_cold_spot_alone_gives_review(self):
+        assert decide(0.0, 0, cold_spot=True)[0] == "REVIEW"

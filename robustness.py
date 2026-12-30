@@ -167,7 +167,7 @@ def run_robustness_check():
 
     for attack_name, _ in all_conditions:
         row_data = results[attack_name]
-        detected = sum(1 for _, v, _ in row_data if v == "TAMPERED")
+        detected = sum(1 for _, v, _ in row_data if v != "AUTHENTIC")
         rate = detected / n_images if n_images > 0 else 0.0
         detection_rates[attack_name] = rate
 
@@ -188,7 +188,7 @@ def run_robustness_check():
     for attack_name, _ in all_conditions:
         print(f"  {attack_name}:")
         for bname, verdict, t_ratio in results[attack_name]:
-            status = "✓" if verdict == "TAMPERED" else "✗"
+            status = "✓" if verdict in ("TAMPERED", "REVIEW") else "✗"
             print(f"    {status}  {bname:<20s}  →  {verdict:<10s}  (ratio {t_ratio:.4f})")
         print()
 

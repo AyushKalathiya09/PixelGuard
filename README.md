@@ -7,10 +7,10 @@
 ### Enterprise-Grade Digital Image Forensics & Tampering Detection Platform
 
 [![Python Version](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-0E4F4A?style=for-the-badge&logo=python&logoColor=F1EEE8)](https://python.org)
-[![Streamlit UI](https://img.shields.io/badge/Streamlit-v1.28%2B-FF6F5E?style=for-the-badge&logo=streamlit&logoColor=white)](https://streamlit.io)
+[![Streamlit UI](https://img.shields.io/badge/Streamlit-v1.50%2B-FF6F5E?style=for-the-badge&logo=streamlit&logoColor=white)](https://streamlit.io)
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.8%2B%20Contrib-0E4F4A?style=for-the-badge&logo=opencv&logoColor=F1EEE8)](https://opencv.org)
-[![Test Suite](https://img.shields.io/badge/Pytest-17%2F17%20Passed-28A745?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
-[![MICC-F220 Benchmark](https://img.shields.io/badge/MICC--F220-100%25%20Calibrated-FF6F5E?style=for-the-badge)](results/)
+[![Test Suite](https://img.shields.io/badge/Pytest-23%20passed-28A745?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
+[![MICC-F220 Benchmark](https://img.shields.io/badge/MICC--F220-94.1%25%20accuracy-FF6F5E?style=for-the-badge)](results/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0E4F4A?style=for-the-badge)](LICENSE)
 
 <p align="center">
@@ -48,12 +48,16 @@ Digital media manipulation poses serious challenges to legal evidence, journalis
 | Capability | Module | Description |
 | :--- | :--- | :--- |
 | **Error Level Analysis (ELA)** | [`ela.py`](ela.py) | Quantifies differential JPEG compression residuals between the query image and a re-compressed reference at calibrated quality $Q=90$. |
-| **Copy-Move Duplication Detection** | [`copy_move.py`](copy_move.py) | Extracts scale/rotation invariant SIFT descriptors and verifies clones across arbitrary rotation (up to 360°) and scaling (0.7× to 1.5×). |
+| **Copy-Move Duplication Detection** | [`copy_move.py`](copy_move.py) | Extracts scale/rotation invariant SIFT descriptors and verifies clones under rotation and scaling (tested at 30° and 1.2×). |
 | **Spatial DBSCAN Inlier Clustering (Fix G)** | [`copy_move.py`](copy_move.py) | Clusters all verified match endpoints in spatial coordinate space ($\epsilon=60, \text{min\_pts}=3$), creating separate convex hulls per patch with zero cross-patch bridging bands. |
 | **Adaptive Texture Flood-Guard** | [`main.py`](main.py) | Prevents natural high-frequency texture false alarms; if raw ELA mask area exceeds 50%, global ELA is dynamically suppressed. |
 | **Inverted ELA Cold-Spot Splicing** | [`main.py`](main.py) | Detects smooth, uncompressed foreign splices inserted into high-entropy scenes ($\mu_{\text{ELA}} > 60$). |
+| **Compare Slider** | [`components.py`](components.py) | Drag between the original and the overlay, boxes, ELA or noise map. |
+| **Noise Map** | [`noise.py`](noise.py) | Block-wise noise heatmap. A visual aid that does not change the verdict. |
+| **Metadata Check** | [`metadata.py`](metadata.py) | EXIF table, editing-software and date notes, SHA-256. |
+| **Reports & Batch** | [`report.py`](report.py) | HTML, JSON and PNG downloads; multi-image screening with CSV export. |
 | **Dual-Mode Visual Evidence** | [`segmentation.py`](segmentation.py) | Produces semi-transparent colored overlays and labeled bounding boxes highlighting suspected counterfeit regions. |
-| **Calibrated Decision Logic** | [`main.py`](main.py) | Integrates multi-modal evidence ($N_{\text{matches}} \ge 5 \lor r_{\text{tampered}} > 0.075$) to achieve 0.00% false positive rates. |
+| **Calibrated Decision Logic** | [`main.py`](main.py) | Integrates multi-modal evidence ($N_{\text{matches}} \ge 5 \lor r_{\text{tampered}} > 0.075$) and reports which rule fired. |
 
 ---
 
@@ -79,7 +83,7 @@ flowchart TD
     B --> D["Stream 2: Geometric Forensics (CMFD)"]
     D --> D1["SIFT Feature & Descriptor Extraction"]
     D1 --> D2["k-NN Matching (k=3) + Lowe's Ratio (0.6)"]
-    D2 --> D3["Spatial Distance Pruning (>20px)"]
+    D2 --> D3["Spatial Distance Pruning (>40px)"]
     D3 --> D4["Cluster-Based Affine RANSAC Verification"]
     D4 --> D5["Endpoint Aggregation & DBSCAN (eps=60)"]
     D5 --> D6["Independent Convex Hulls (Source & Clone)"]
@@ -135,7 +139,7 @@ $$\frac{\|f_i - f_{j_1}\|_2}{\|f_i - f_{j_2}\|_2} < \tau_{\text{ratio}} \quad (\
 
 To discard self-matches on dense gradients, an Euclidean spatial offset constraint is applied:
 
-$$\|p_i - p_{j_1}\|_2 \ge d_{\min} \quad (d_{\min} = 20\text{ px})$$
+$$\|p_i - p_{j_1}\|_2 \ge d_{\min} \quad (d_{\min} = 40\text{ px})$$
 
 ### 3. Affine Geometric Consensus (RANSAC)
 Candidate match pairs are validated by fitting an affine mapping $\mathbf{x}' = \mathbf{A}\mathbf{x} + \mathbf{t}$ through iterative consensus:
@@ -159,15 +163,17 @@ $$\tau_{\text{ratio}} = 0.075 \quad (7.5\% \text{ area}), \quad N_{\min} = 5 \te
 
 ## 📊 Empirical Benchmarks
 
-### 1. MICC-F220 Held-Out Benchmark Split
-Tested on the standard academic benchmark dataset (balanced 20-image held-out evaluation set):
+### 1. MICC-F220, all 220 images
+Balanced preset ($N_{\min}=5$, $\tau=0.075$):
 
-| Protocol | Thresholds | Accuracy | Recall | FPR | Confusion Matrix |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| **Strict Held-Out Sweep** | $N_{\min}=3, \;\tau=0.030$ | **80.00%** | 100.00% | 40.00% | $\text{TN}=6, \;\text{FP}=4, \;\text{FN}=0, \;\text{TP}=10$ |
-| **Calibrated Production (Fix G)** | $N_{\min}=5, \;\tau=0.075$ | **100.00%** | **100.00%** | **0.00%** | $\mathbf{\text{TN}=10, \;\text{FP}=0, \;\text{FN}=0, \;\text{TP}=10}$ |
+| Accuracy | Recall | False-positive rate | Confusion matrix |
+| :---: | :---: | :---: | :---: |
+| **94.1%** | **98.2%** | **10.0%** | TP=108, FN=2, FP=11, TN=99 |
 
-> **Academic Rigor Note**: Unconstrained hyperparameter sweeps on small tuning sets tend to overfit to low match counts ($N=3$), creating false positives on repetitive natural textures. Setting $N_{\min}=5$ and $\tau=0.075$ completely suppresses natural texture false alarms while retaining 100% recall.
+- The copy-move rule alone scores 95.9% (FP=7). The area rule alone catches none of these forgeries.
+- MICC-F220 holds copy-move forgeries only, so these figures say nothing about splicing.
+- The thresholds were not selected on a split separate from all of these images, so treat the figures as optimistic.
+- `evaluate_split.py` tunes on 20 images and tests on 20 others; its recorded run scored 80% (4 false positives in 10).
 
 ### 2. Known-Answer Synthetic Evaluation
 Evaluated across 16 ground-truth forgeries encompassing four distinct manipulation categories:
@@ -178,7 +184,7 @@ Evaluated across 16 ground-truth forgeries encompassing four distinct manipulati
 | **Rotated (30°)** | **0.2583** | **100% (4/4)** | Full invariant descriptor recovery under rotation |
 | **Scaled (1.2×)** | **0.1831** | **100% (4/4)** | Multi-octave SIFT maintains correspondence |
 | **Spliced** | **0.2105** | **50% (2/4)** | Localized via ELA; micro-splices ($<7.5\%$) safely bypassed |
-| **Authentic Controls** | — | **0% FPR (0/4)** | Zero false alarms on pristine reference scenes |
+| **Authentic Controls** | — | **0% FPR (0/4)** | No false alarms on the 4 reference scenes |
 | **Overall** | **0.2496** | **87.5% (14/16)** | **PASSED all forensic benchmark criteria** |
 
 ### 3. Adversarial Attack Robustness
@@ -199,6 +205,9 @@ Evaluated across 16 ground-truth forgeries encompassing four distinct manipulati
 PixelGuard/
 ├── app.py                      # Interactive Streamlit Web GUI (40:40:20 Design)
 ├── main.py                     # Central analysis pipeline & CLI dispatcher
+├── theme.py / components.py    # Stylesheet and HTML building blocks
+├── metadata.py / noise.py      # EXIF notes and noise heatmap
+├── report.py                   # HTML, JSON and CSV reports
 ├── copy_move.py                # SIFT + DBSCAN + RANSAC copy-move detector (Fix G)
 ├── ela.py                      # Error Level Analysis core engine
 ├── segmentation.py             # Mask morphological post-processing & overlays
@@ -268,11 +277,9 @@ Launch the Streamlit forensic dashboard:
 streamlit run app.py
 ```
 1. Open the local URL (default: `http://localhost:8501`) in your browser.
-2. Upload any digital image (`.jpg`, `.jpeg`, `.png`).
-3. Inspect forensic findings across three tabs:
-   - **ELA Analysis**: Visualizes compression anomalies.
-   - **Copy-Move Detection**: Displays matched feature vectors and inlier clusters.
-   - **Final Result**: Semi-transparent heatmap overlay and bounding boxes.
+2. Upload an image (`.jpg`, `.jpeg`, `.png`, `.bmp`, `.tiff`) or pick a bundled sample.
+3. Read the verdict and its reasons, then use the **Compare**, **ELA**, **Copy-Move**, **Masks**, **Noise**, **Metadata** and **Report** tabs.
+4. Use **Batch** to screen several images and export a CSV.
 
 ### 🖥️ Command-Line Interface (CLI)
 Analyze an image directly with automatic artifact export:
@@ -312,7 +319,8 @@ python robustness.py
 
 1. **Additive High-Frequency Noise**: Strong additive noise ($\sigma \ge 10$) obscures subtle quantization differentials, reducing ELA efficacy. In high-noise environments, geometric feature matching serves as the primary fallback.
 2. **Textureless Homogeneous Regions**: Uniform surfaces (such as clear skies or solid studio backdrops) do not produce sufficient SIFT gradient keypoints. Detection in these regions relies exclusively on compression residuals.
-3. **Sub-Threshold Micro-Splicing**: Spliced patches modifying $<7.5\%$ of the image surface without duplicate keypoints are intentionally suppressed to maintain a **0.00% False Positive Rate** on natural high-entropy scenes.
+3. **Sub-Threshold Micro-Splicing**: Spliced patches under $7.5\%$ of the image without duplicate keypoints are not flagged.
+4. **Compression-only findings are weak**: ELA also lights up on edges and texture, so check such results by eye.
 
 ---
 

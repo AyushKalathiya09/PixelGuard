@@ -17,7 +17,7 @@ import glob
 
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 # Import our shared helpers
 from utils import load_image, show_images
@@ -57,7 +57,8 @@ def compute_ela(
         ELA image in **RGB** colour space, dtype uint8, same size as input.
     """
     # --- Step 1: Open original with Pillow ---
-    original = Image.open(image_path).convert("RGB")
+    # Apply the EXIF rotation, as cv2.imread does, so both masks line up
+    original = ImageOps.exif_transpose(Image.open(image_path)).convert("RGB")
 
     # --- Step 2: Re-save as JPEG in memory ---
     buffer = io.BytesIO()

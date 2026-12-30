@@ -23,6 +23,7 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from ela import compute_ela, ela_to_gray
+from main import decide
 from copy_move import detect_copy_move
 from segmentation import segment_ela, combine_masks
 
@@ -225,13 +226,8 @@ class TestDecisionRule:
     @staticmethod
     def _decide(tampered_ratio: float, num_matches: int,
                 ratio_threshold: float = 0.08, min_matches: int = 5) -> str:
-        """
-        Replicate the decision rule from main.py analyze_image (lines 72-76).
-        """
-        if tampered_ratio > ratio_threshold or num_matches >= min_matches:
-            return "TAMPERED"
-        else:
-            return "AUTHENTIC"
+        """Run the decision rule that analyze_image uses."""
+        return decide(tampered_ratio, num_matches, min_matches, ratio_threshold)[0]
 
     def test_high_ratio_gives_tampered(self):
         """If tampered_ratio > threshold, verdict must be TAMPERED."""

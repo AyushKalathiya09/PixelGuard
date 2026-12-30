@@ -23,6 +23,28 @@ from copy_move import detect_copy_move
 from segmentation import segment_ela, combine_masks, overlay_mask, draw_bboxes
 
 
+def decide(
+    tampered_ratio: float,
+    num_matches: int,
+    min_matches: int = 5,
+    ratio_threshold: float = 0.075,
+    cold_spot: bool = False,
+) -> tuple:
+    """
+    Apply the verdict rule and say which parts of it fired.
+
+    Returns (verdict, reasons). An empty reason list means AUTHENTIC.
+    """
+    reasons = []
+    if num_matches >= min_matches:
+        reasons.append(f"Copy-move: {num_matches} matched keypoint pairs (minimum {min_matches}).")
+    if tampered_ratio > ratio_threshold:
+        reasons.append(f"Flagged area: {tampered_ratio:.2%} of pixels (threshold {ratio_threshold:.2%}).")
+    if cold_spot:
+        reasons.append("ELA cold spot: a smooth region inside a high-error image.")
+    return ("TAMPERED" if reasons else "AUTHENTIC"), reasons
+
+
 # ──────────────────────────────────────────────────────────────────────
 # analyze_image  –  the master function
 # ──────────────────────────────────────────────────────────────────────
@@ -48,7 +70,8 @@ def analyze_image(
     -------
     dict with keys:
         original, ela_image, ela_mask, cm_vis, cm_mask,
-        final_mask, overlay, bbox_image, verdict, tampered_ratio, num_matches
+        final_mask, overlay, bbox_image, verdict, tampered_ratio, num_matches,
+        reasons
     """
     # ── 1. ELA pipeline ──────────────────────────────────────────────
     ela_image = compute_ela(path, quality=ela_quality, scale=15)
@@ -93,10 +116,9 @@ def analyze_image(
 
     # ── 5. Decision ──────────────────────────────────────────────────
     num_matches = len(matched_pairs)
-    if tampered_ratio > ratio_threshold or num_matches >= min_matches or cold_spot_detected:
-        verdict = "TAMPERED"
-    else:
-        verdict = "AUTHENTIC"
+    verdict, reasons = decide(
+        tampered_ratio, num_matches, min_matches, ratio_threshold, cold_spot_detected
+    )
 
     # ── 6. Overlay & bounding boxes ──────────────────────────────────
     original_bgr = load_image(path, color="bgr")
@@ -108,7 +130,7 @@ def analyze_image(
     overlay_rgb  = cv2.cvtColor(overlay_bgr, cv2.COLOR_BGR2RGB)
 
     bbox_bgr     = draw_bboxes(original_bgr, final_mask,
-                               color=(0, 255, 0), thickness=2)
+                               color=(94, 111, 255), thickness=2)
     bbox_rgb     = cv2.cvtColor(bbox_bgr, cv2.COLOR_BGR2RGB)
 
     return {
@@ -124,6 +146,7 @@ def analyze_image(
         "verdict":        verdict,
         "tampered_ratio": tampered_ratio,
         "num_matches":    num_matches,
+        "reasons":        reasons,
     }
 
 
@@ -162,6 +185,8 @@ def main():
     print(f"  VERDICT:         {v}")
     print(f"  Tampered Ratio:  {r:.4f} ({r*100:.2f}%)")
     print(f"  Copy-Move Matches: {m}")
+    for reason in result["reasons"]:
+        print(f"  - {reason}")
     print(f"{'='*60}\n")
 
     # Save outputs
